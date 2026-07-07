@@ -51,13 +51,18 @@ services:
       - "3000:3000"
     volumes:
       - ./apps/api/src:/app/apps/api/src
-      - ./apps/api/drizzle:/app/apps/api/drizzle
       - ./packages/shared/src:/app/packages/shared/src
+      - ./packages/parsing/src:/app/packages/parsing/src
+      - ./packages/storage/src:/app/packages/storage/src
+      - ./packages/db/src:/app/packages/db/src
+      - ./packages/db/drizzle:/app/packages/db/drizzle
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_started
 
   worker:
     build:
@@ -70,9 +75,17 @@ services:
     volumes:
       - ./apps/worker/src:/app/apps/worker/src
       - ./packages/shared/src:/app/packages/shared/src
+      - ./packages/parsing/src:/app/packages/parsing/src
+      - ./packages/storage/src:/app/packages/storage/src
+      - ./packages/db/src:/app/packages/db/src
+      - ./packages/db/drizzle:/app/packages/db/drizzle
     depends_on:
       redis:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
 
   web:
     build:

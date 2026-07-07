@@ -5,6 +5,31 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 
 ## [Unreleased]
 
+## [0.1.0] — Iteration 1
+
+First end-to-end pass: upload → parse → profile → view.
+
+### Added
+
+- `packages/parsing`: encoding detection (chardet + iconv-lite, BOM, windows-1251),
+  streaming CSV (csv-parse, delimiter auto-detect, quoted newlines), XLSX (exceljs)
+  with serial-date / scientific-number / formula handling, header detection, and
+  display-only column type inference. Golden tests over trap fixtures.
+- `packages/storage`: MinIO (S3) client, NDJSON writer with byte-offset checkpoints,
+  bounded range-GET page reader.
+- `packages/db`: extracted Drizzle schema (`files`, `file_columns`, `jobs` + progress),
+  client factory, migrations shared by api + worker.
+- API: `POST /files` (multipart upload, 20 MB cap → object storage → enqueue parse),
+  `GET /jobs/:id`, `GET /files/:id/profile`, `GET /files/:id/rows` (paged).
+- Worker: parse + profile stages (stream to NDJSON, sample columns, infer types,
+  persist profile); failures produce a human-readable reason; logs carry no cell values.
+- Web: upload UI, job progress polling, profile panel (types + warnings), and a
+  virtualized table that fetches row pages on demand.
+
+### Changed
+
+- Migrations relocated from `apps/api/drizzle` to `packages/db`.
+
 ## [0.0.1] — Iteration 0
 
 ### Added

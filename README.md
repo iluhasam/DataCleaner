@@ -42,13 +42,31 @@ Useful checks: `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build`
 Monorepo (pnpm workspaces).
 
 ```
-apps/api      Fastify REST API (+ Drizzle migrations run on boot)
-apps/worker   BullMQ worker (processing pipeline lives here)
-apps/web      React + Vite + Tailwind + TanStack Query
-packages/shared  zod schemas & domain types shared by api + web
+apps/api          Fastify REST API (+ Drizzle migrations run on boot)
+apps/worker       BullMQ worker (processing pipeline lives here)
+apps/web          React + Vite + Tailwind + TanStack Query/Virtual
+packages/shared   zod schemas & domain types shared by api + web
+packages/parsing  encoding/CSV/XLSX parsing, header detection, type inference
+packages/storage  MinIO (S3) client + NDJSON writer/reader with pagination index
+packages/db       Drizzle schema, client, migrations (shared by api + worker)
 ```
 
 Services (docker-compose): `api`, `worker`, `postgres`, `redis`, `minio`.
+
+**Data flow (Iteration 1).** Upload is proxied through the API and stored raw &
+immutable in MinIO. The worker downloads it, parses it (streaming rows), and writes
+a canonical **NDJSON** artifact to MinIO with byte-offset **checkpoints** (every 200
+rows) recorded in Postgres. Row pages are served by a bounded range-GET over that
+NDJSON — the frontend never loads the whole dataset. Column metadata, warnings and
+job progress live in Postgres.
+
+API: `POST /files` · `GET /jobs/:id` · `GET /files/:id/profile` · `GET /files/:id/rows?offset&limit`
+
+**Known limitations (Iteration 1).** XLSX is parsed via exceljs `load()` (whole
+workbook) rather than its streaming reader, which crashes on many files — bounded by
+the 20 MB upload cap; the row interface stays streaming so this is swappable later.
+Only the first worksheet is processed. Header detection uses a simple heuristic (first
+non-empty row with unique cells); a manual override is a later candidate.
 
 **Processing pipeline** (built incrementally):
 `upload → parse → profile → detect → suggest → review → apply → export`.
@@ -61,7 +79,7 @@ Each stage is its own queue step; failure of one stage doesn't kill the job (ret
 ## Feature status
 
 - [x] **Iteration 0** — repo, docker-compose, back+front skeleton, CI, health check
-- [ ] **Iteration 1** — upload → parse in worker → file profile → table view
+- [x] **Iteration 1** — upload → parse in worker → file profile → virtualized table view
 - [ ] **Iteration 2** — 3 deterministic detectors (empty, exact dup, email) + diff model + accept/reject UI + export *(first demo)*
 - [ ] **Iteration 3** — phones, dates, case/whitespace, numbers-as-text, fuzzy duplicates
 - [ ] **Iteration 4** — LLM layer (column classification, text normalisation) + cache + token budget

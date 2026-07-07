@@ -1,0 +1,14 @@
+# Dev image: full workspace install + hot-reload via tsx watch.
+# Source is bind-mounted in docker-compose; node_modules stay baked in the image.
+FROM node:22-alpine
+
+RUN corepack enable
+WORKDIR /app
+
+# Install once against the whole workspace (simple + robust for dev).
+COPY . .
+RUN pnpm install --frozen-lockfile
+
+WORKDIR /app/apps/api
+EXPOSE 3000
+CMD ["pnpm", "dev"]

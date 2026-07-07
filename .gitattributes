@@ -1,0 +1,9 @@
+# Normalise line endings to LF in the repo (avoids CRLF churn on Windows).
+* text=auto eol=lf
+
+# Binary/lockfiles: let git handle, no eol conversion surprises.
+pnpm-lock.yaml text eol=lf
+
+# Shell hooks must stay LF to run under bash.
+.githooks/* text eol=lf
+*.sh text eol=lf

@@ -15,6 +15,19 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Node scripts (.mjs) run outside TS; give eslint the Node globals it needs.
+    files: ["**/*.mjs", "**/scripts/**"],
+    languageOptions: {
+      globals: {
+        Buffer: "readonly",
+        console: "readonly",
+        process: "readonly",
+        URL: "readonly",
+        __dirname: "readonly",
+      },
+    },
+  },
+  {
     rules: {
       // `any` is banned per project quality bar; allow explicit opt-out with a comment.
       "@typescript-eslint/no-explicit-any": "error",

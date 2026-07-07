@@ -1,40 +1,58 @@
-import { Queue, Worker, type ConnectionOptions } from "bullmq";
+import { Worker, type ConnectionOptions } from "bullmq";
+import { eq } from "drizzle-orm";
+import { jobs } from "@adc/db";
+import { db } from "./clients";
 import { env } from "./env";
+import { runParse } from "./stages/parse";
 
-/**
- * Iteration 0: prove the worker boots, connects to Redis, and processes a job.
- * The real pipeline queues (parse → profile → detect → ...) arrive in later iterations.
- */
-const connection: ConnectionOptions = {
-  host: env.REDIS_HOST,
-  port: env.REDIS_PORT,
-};
+const connection: ConnectionOptions = { host: env.REDIS_HOST, port: env.REDIS_PORT };
+const PARSE_QUEUE = "parse";
 
-const PING_QUEUE = "ping";
+interface ParseJobData {
+  jobId: string;
+  fileId: string;
+}
 
-const worker = new Worker(
-  PING_QUEUE,
+/** Maps internal errors to a message safe (no PII) and understandable for the user. */
+function humanReason(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/not found/i.test(msg)) return "Внутренняя ошибка: файл не найден.";
+  if (/encoding|parse|xlsx|csv/i.test(msg)) {
+    return "Не удалось прочитать файл — проверьте формат и кодировку.";
+  }
+  return "Не удалось обработать файл.";
+}
+
+const worker = new Worker<ParseJobData>(
+  PARSE_QUEUE,
   async (job) => {
-    // Never log cell values in real jobs — only ids/metadata. Here it's a static ping.
-    console.log(`[worker] processed ${PING_QUEUE} job ${job.id}`);
-    return { ok: true };
+    const { jobId, fileId } = job.data;
+    // Log ids only — never cell values.
+    console.log(`[worker] parse start job=${jobId} file=${fileId} attempt=${job.attemptsMade + 1}`);
+    await runParse(jobId, fileId);
+    console.log(`[worker] parse done job=${jobId}`);
   },
-  { connection },
+  { connection, concurrency: 2 },
 );
 
 worker.on("ready", () => console.log("[worker] ready, connected to Redis"));
-worker.on("failed", (job, err) =>
-  console.error(`[worker] job ${job?.id} failed: ${err.message}`),
-);
 
-// Self-test on boot: enqueue one ping so `docker compose up` shows end-to-end wiring.
-const queue = new Queue(PING_QUEUE, { connection });
-await queue.add("boot-ping", { at: new Date().toISOString() });
+worker.on("failed", async (job, err) => {
+  const attempts = job?.opts.attempts ?? 1;
+  const isFinal = (job?.attemptsMade ?? 0) >= attempts;
+  console.error(`[worker] job ${job?.id} failed (final=${isFinal}): ${err.message}`);
+  if (job && isFinal) {
+    await db
+      .update(jobs)
+      .set({ status: "failed", failureReason: humanReason(err), updatedAt: new Date() })
+      .where(eq(jobs.id, job.data.jobId))
+      .catch((e) => console.error(`[worker] could not mark job failed: ${e}`));
+  }
+});
 
 const shutdown = async (signal: string): Promise<void> => {
   console.log(`[worker] ${signal} received, closing`);
   await worker.close();
-  await queue.close();
   process.exit(0);
 };
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Stub out DB/Redis clients so the smoke test needs no live services in CI.
-vi.mock("../src/db/client", () => ({
+// Stub shared clients so the smoke test needs no live services in CI.
+vi.mock("../src/clients", () => ({
   sql: Object.assign(async () => [{ "?column?": 1 }], {}),
+  db: {},
+  storage: {},
+  parseQueue: { add: async () => undefined },
+  PARSE_QUEUE: "parse",
 }));
 vi.mock("../src/redis/client", () => ({
   redis: { ping: async () => "PONG" },

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { HealthResponse } from "@adc/shared";
-import { sql } from "../db/client";
+import { sql } from "../clients";
 import { redis } from "../redis/client";
 
 const startedAt = Date.now();

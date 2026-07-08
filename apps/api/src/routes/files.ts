@@ -4,8 +4,15 @@ import { z } from "zod";
 import { asc, eq } from "drizzle-orm";
 import { fileColumns, files, jobs } from "@adc/db";
 import { putStream, readNdjsonPage } from "@adc/storage";
-import type { FileFormat, FileProfile, JobProgress, RowsPage, UploadResponse } from "@adc/shared";
-import { db, storage, parseQueue } from "../clients";
+import {
+  ConsentRequest,
+  type FileFormat,
+  type FileProfile,
+  type JobProgress,
+  type RowsPage,
+  type UploadResponse,
+} from "@adc/shared";
+import { db, storage, parseQueue, detectQueue } from "../clients";
 
 const EXT_TO_FORMAT: Record<string, FileFormat> = { csv: "csv", xlsx: "xlsx" };
 
@@ -103,6 +110,9 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
         headerRowIndex: file.headerRowIndex,
         rowCount: file.rowCount,
         warnings: file.warnings,
+        llmConsent: file.llmConsent,
+        llmStatus: file.llmStatus,
+        llmTokensUsed: file.llmTokensUsed,
         createdAt: file.createdAt.toISOString(),
       },
       columns: cols.map((c) => ({
@@ -111,9 +121,27 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
         inferredType: c.inferredType,
         sampleValues: c.sampleValues,
         nonEmptyCount: c.nonEmptyCount,
+        semanticType: c.semanticType,
       })),
     };
     return reply.send(body);
+  });
+
+  // ── LLM consent: toggle the AI layer, then re-run detection (which runs LLM). ──
+  app.post("/files/:id/consent", async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = ConsentRequest.safeParse(req.body);
+    if (!parsed.success) return reply.status(400).send({ error: "Неверный запрос." });
+
+    const file = await db.query.files.findFirst({ where: eq(files.id, id) });
+    if (!file) return reply.status(404).send({ error: "Файл не найден." });
+
+    await db
+      .update(files)
+      .set({ llmConsent: parsed.data.consent, llmStatus: parsed.data.consent ? "running" : "idle" })
+      .where(eq(files.id, id));
+    await detectQueue.add("detect", { fileId: id }, { attempts: 2, backoff: { type: "fixed", delay: 1500 } });
+    return reply.status(202).send({ status: "ok" });
   });
 
   // ── Paged rows for the virtualized table (range-GET over NDJSON). ──

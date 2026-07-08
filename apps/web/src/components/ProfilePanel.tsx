@@ -42,6 +42,9 @@ export function ProfilePanel({ profile }: { profile: FileProfile }) {
           >
             <span className="font-medium text-slate-700">{c.name}</span>
             <span className="text-slate-400">{TYPE_LABEL[c.inferredType] ?? c.inferredType}</span>
+            {c.semanticType && (
+              <span className="rounded bg-violet-100 px-1 text-violet-700">ИИ: {c.semanticType}</span>
+            )}
           </span>
         ))}
       </div>

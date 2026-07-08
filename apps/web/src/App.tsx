@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDiffs, getIssues, getJob, getProfile, getQuestions } from "./lib/api";
 import { Uploader } from "./components/Uploader";
 import { ProfilePanel } from "./components/ProfilePanel";
+import { ConsentBar } from "./components/ConsentBar";
 import { QuestionsPanel } from "./components/QuestionsPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { ExportBar } from "./components/ExportBar";
@@ -34,7 +35,16 @@ export function App() {
     queryKey: ["profile", ids?.fileId],
     queryFn: () => getProfile(ids!.fileId),
     enabled: !!ids && done,
+    refetchInterval: (q) => (q.state.data?.file.llmStatus === "running" ? 1200 : false),
   });
+  const llmStatus = profile.data?.file.llmStatus;
+  // When the LLM layer finishes, pull its freshly-added suggestions.
+  useEffect(() => {
+    if (llmStatus === "ready" && ids) {
+      void qc.invalidateQueries({ queryKey: ["issues", ids.fileId] });
+      void qc.invalidateQueries({ queryKey: ["diffs", ids.fileId] });
+    }
+  }, [llmStatus, ids, qc]);
   const issues = useQuery({
     queryKey: ["issues", ids?.fileId],
     queryFn: () => getIssues(ids!.fileId),
@@ -54,7 +64,7 @@ export function App() {
 
   const refreshReview = () => {
     if (!ids) return;
-    for (const key of ["job", "issues", "diffs", "export", "questions"]) {
+    for (const key of ["job", "profile", "issues", "diffs", "export", "questions"]) {
       void qc.invalidateQueries({ queryKey: [key, key === "job" ? ids.jobId : ids.fileId] });
     }
   };
@@ -65,7 +75,7 @@ export function App() {
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold">AI Data Cleaner</h1>
-            <p className="text-sm text-slate-500">Итерация 3 — телефоны, даты, числа, нечёткие дубли</p>
+            <p className="text-sm text-slate-500">Итерация 4 — ИИ: классификация колонок и нормализация текста</p>
           </div>
           {ids && (
             <button
@@ -100,6 +110,13 @@ export function App() {
         {ids && done && profile.data && (
           <div className="space-y-6">
             <ProfilePanel profile={profile.data} />
+            <ConsentBar
+              fileId={ids.fileId}
+              consent={profile.data.file.llmConsent}
+              status={profile.data.file.llmStatus}
+              tokensUsed={profile.data.file.llmTokensUsed}
+              onChanged={refreshReview}
+            />
             {questions.data && (
               <QuestionsPanel
                 fileId={ids.fileId}

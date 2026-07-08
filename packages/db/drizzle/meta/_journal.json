@@ -22,6 +22,13 @@
       "when": 1783519444766,
       "tag": "0002_cuddly_sauron",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1783523237272,
+      "tag": "0003_familiar_hercules",
+      "breakpoints": true
     }
   ]
 }

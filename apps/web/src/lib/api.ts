@@ -81,6 +81,16 @@ export function downloadUrl(fileId: string, which: "clean" | "report"): string {
   return `${API_URL}/files/${fileId}/download?which=${which}`;
 }
 
+export async function setConsent(fileId: string, consent: boolean): Promise<void> {
+  await json(
+    await fetch(`${API_URL}/files/${fileId}/consent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ consent }),
+    }),
+  );
+}
+
 export async function getQuestions(fileId: string): Promise<FileQuestions> {
   return json<FileQuestions>(await fetch(`${API_URL}/files/${fileId}/questions`));
 }

@@ -13,6 +13,7 @@
   "dependencies": {
     "@adc/db": "workspace:*",
     "@adc/detectors": "workspace:*",
+    "@adc/llm": "workspace:*",
     "@adc/parsing": "workspace:*",
     "@adc/shared": "workspace:*",
     "@adc/storage": "workspace:*",

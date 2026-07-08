@@ -6,7 +6,7 @@ import { parseFile } from "@adc/parsing";
 import { ALL_DETECTORS, emailDetector, emptyDetector, exactDuplicateDetector, runDetectors } from "../src/index";
 
 function col(name: string, inferredType: FileColumn["inferredType"] = "string"): FileColumn {
-  return { position: 0, name, inferredType, sampleValues: [], nonEmptyCount: 0 };
+  return { position: 0, name, inferredType, sampleValues: [], nonEmptyCount: 0, semanticType: null };
 }
 
 async function* rows(items: Array<{ data: Record<string, string | null> }>): AsyncGenerator<DetectorRowInput> {
@@ -117,6 +117,7 @@ describe("engine over trap fixtures", () => {
         inferredType: "string",
         sampleValues: [],
         nonEmptyCount: 0,
+        semanticType: null,
       }));
       const { findings } = await runDetectors(ALL_DETECTORS, { columns, answers: [] }, parsed);
       expect(Array.isArray(findings)).toBe(true);

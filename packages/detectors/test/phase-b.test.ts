@@ -3,7 +3,7 @@ import type { ColumnAnswer, DetectorRowInput, FileColumn } from "@adc/shared";
 import { dateDetector, fuzzyDuplicateDetector, runDetectors } from "../src/index";
 
 function col(name: string, inferredType: FileColumn["inferredType"] = "string"): FileColumn {
-  return { position: 0, name, inferredType, sampleValues: [], nonEmptyCount: 0 };
+  return { position: 0, name, inferredType, sampleValues: [], nonEmptyCount: 0, semanticType: null };
 }
 async function* rows(data: Array<Record<string, string | null>>): AsyncGenerator<DetectorRowInput> {
   let i = 0;

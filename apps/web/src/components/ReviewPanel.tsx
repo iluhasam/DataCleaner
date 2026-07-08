@@ -19,6 +19,7 @@ const LABEL: Record<string, string> = {
   invalid_date: "Дата — не распознана",
   date_conflict: "Дата — противоречивые форматы",
   fuzzy_duplicate: "Похожие строки (нечёткие дубли)",
+  llm_normalize: "ИИ — нормализация текста",
 };
 
 const SEVERITY_COLOR: Record<string, string> = {

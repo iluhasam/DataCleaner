@@ -4,6 +4,7 @@ import { readAllRows } from "@adc/storage";
 import { ALL_DETECTORS, runDetectors } from "@adc/detectors";
 import type { ColumnAnswer } from "@adc/shared";
 import { db, storage } from "../clients";
+import { runLlm } from "./llm";
 
 const INSERT_BATCH = 1000;
 
@@ -52,6 +53,7 @@ export async function runDetect(jobId: string, fileId: string): Promise<void> {
       inferredType: c.inferredType,
       sampleValues: c.sampleValues,
       nonEmptyCount: c.nonEmptyCount,
+      semanticType: c.semanticType,
     })),
     answers,
   };
@@ -103,4 +105,7 @@ export async function runDetect(jobId: string, fileId: string): Promise<void> {
   console.log(
     `[worker] detect done job=${jobId} issues=${issueRows.length} diffs=${diffRows.length} questions=${questions.length}`,
   );
+
+  // LLM enrichment runs after the deterministic result is already visible.
+  await runLlm(fileId);
 }

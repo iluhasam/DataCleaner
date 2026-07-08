@@ -19,8 +19,13 @@ export const FileColumn = z.object({
   inferredType: InferredType,
   sampleValues: z.array(z.string()),
   nonEmptyCount: z.number().int().nonnegative(),
+  /** LLM semantic classification (Iteration 4); null until classified. */
+  semanticType: z.string().nullable().default(null),
 });
 export type FileColumn = z.infer<typeof FileColumn>;
+
+export const LlmStatus = z.enum(["idle", "running", "ready", "skipped", "failed"]);
+export type LlmStatus = z.infer<typeof LlmStatus>;
 
 export const FileFormat = z.enum(["csv", "xlsx"]);
 export type FileFormat = z.infer<typeof FileFormat>;
@@ -38,6 +43,9 @@ export const FileMeta = z.object({
   headerRowIndex: z.number().int().nonnegative().nullable(),
   rowCount: z.number().int().nonnegative().nullable(),
   warnings: z.array(FileWarning),
+  llmConsent: z.boolean(),
+  llmStatus: LlmStatus,
+  llmTokensUsed: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),
 });
 export type FileMeta = z.infer<typeof FileMeta>;
@@ -72,6 +80,10 @@ export const UploadResponse = z.object({
   fileId: z.string().uuid(),
 });
 export type UploadResponse = z.infer<typeof UploadResponse>;
+
+/** POST /files/:id/consent — enable/disable the LLM enrichment layer. */
+export const ConsentRequest = z.object({ consent: z.boolean() });
+export type ConsentRequest = z.infer<typeof ConsentRequest>;
 
 export const JobProgress = z.object({
   jobId: z.string().uuid(),

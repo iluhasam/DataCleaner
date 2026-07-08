@@ -127,6 +127,9 @@ importers:
       '@adc/detectors':
         specifier: workspace:*
         version: link:../../packages/detectors
+      '@adc/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       '@adc/parsing':
         specifier: workspace:*
         version: link:../../packages/parsing

@@ -1,4 +1,5 @@
 import {
+  boolean,
   integer,
   jsonb,
   pgEnum,
@@ -39,6 +40,7 @@ export const issueSeverity = pgEnum("issue_severity", ["info", "warning", "error
 export const diffKind = pgEnum("diff_kind", ["cell_update", "row_delete"]);
 export const diffStatus = pgEnum("diff_status", ["proposed", "accepted", "rejected"]);
 export const exportStatus = pgEnum("export_status", ["idle", "running", "ready", "failed"]);
+export const llmStatus = pgEnum("llm_status", ["idle", "running", "ready", "skipped", "failed"]);
 
 export const jobs = pgTable("jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -73,6 +75,9 @@ export const files = pgTable("files", {
   cleanFileKey: text("clean_file_key"),
   reportKey: text("report_key"),
   exportFailureReason: text("export_failure_reason"),
+  llmConsent: boolean("llm_consent").notNull().default(false),
+  llmStatus: llmStatus("llm_status").notNull().default("idle"),
+  llmTokensUsed: integer("llm_tokens_used").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -84,6 +89,8 @@ export const fileColumns = pgTable("file_columns", {
   inferredType: inferredType("inferred_type").notNull(),
   sampleValues: jsonb("sample_values").$type<string[]>().notNull().default([]),
   nonEmptyCount: integer("non_empty_count").notNull().default(0),
+  /** LLM semantic classification (Iteration 4); null until classified. */
+  semanticType: text("semantic_type"),
 });
 
 // Every finding is persisted as an issue (powers the grouped summary + flags).
@@ -112,6 +119,15 @@ export const diffs = pgTable("diffs", {
   confidence: real("confidence").notNull(),
   reasoning: text("reasoning").notNull(),
   status: diffStatus("status").notNull().default("proposed"),
+  /** Prompt version for LLM-sourced diffs (reproducibility); null for deterministic ones. */
+  promptVersion: text("prompt_version"),
+});
+
+// Durable LLM response cache (same value never re-sent across files).
+export const llmCache = pgTable("llm_cache", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Open clarifications a detector needs (e.g. ambiguous date order). Regenerated each detect run.

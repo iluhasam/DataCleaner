@@ -4,9 +4,12 @@ import { jobs } from "@adc/db";
 import { db } from "./clients";
 import { env } from "./env";
 import { runParse } from "./stages/parse";
+import { runDetect } from "./stages/detect";
+import { runExport } from "./stages/export";
 
 const connection: ConnectionOptions = { host: env.REDIS_HOST, port: env.REDIS_PORT };
 const PARSE_QUEUE = "parse";
+const EXPORT_QUEUE = "export";
 
 interface ParseJobData {
   jobId: string;
@@ -31,11 +34,24 @@ const worker = new Worker<ParseJobData>(
     console.log(`[worker] parse start job=${jobId} file=${fileId} attempt=${job.attemptsMade + 1}`);
     await runParse(jobId, fileId);
     console.log(`[worker] parse done job=${jobId}`);
+    await runDetect(jobId, fileId);
+  },
+  { connection, concurrency: 2 },
+);
+
+const exportWorker = new Worker<{ fileId: string }>(
+  EXPORT_QUEUE,
+  async (job) => {
+    console.log(`[worker] export start file=${job.data.fileId}`);
+    await runExport(job.data.fileId);
   },
   { connection, concurrency: 2 },
 );
 
 worker.on("ready", () => console.log("[worker] ready, connected to Redis"));
+exportWorker.on("failed", (job, err) =>
+  console.error(`[worker] export job ${job?.id} failed: ${err.message}`),
+);
 
 worker.on("failed", async (job, err) => {
   const attempts = job?.opts.attempts ?? 1;
@@ -52,7 +68,7 @@ worker.on("failed", async (job, err) => {
 
 const shutdown = async (signal: string): Promise<void> => {
   console.log(`[worker] ${signal} received, closing`);
-  await worker.close();
+  await Promise.all([worker.close(), exportWorker.close()]);
   process.exit(0);
 };
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

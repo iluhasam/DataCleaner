@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { fileColumns, files, jobs } from "@adc/db";
+import { diffs, fileColumns, files, issues, jobs } from "@adc/db";
 import { parseFile } from "@adc/parsing";
 import { getBuffer, writeRowsAsNdjson } from "@adc/storage";
 import { db, storage } from "../clients";
@@ -15,6 +15,11 @@ export async function runParse(jobId: string, fileId: string): Promise<void> {
     .update(jobs)
     .set({ status: "running", stage: "parse", updatedAt: new Date() })
     .where(eq(jobs.id, jobId));
+
+  // Idempotent retry: clear any derived data from a previous attempt.
+  await db.delete(fileColumns).where(eq(fileColumns.fileId, fileId));
+  await db.delete(issues).where(eq(issues.fileId, fileId));
+  await db.delete(diffs).where(eq(diffs.fileId, fileId));
 
   const file = await db.query.files.findFirst({ where: eq(files.id, fileId) });
   if (!file) throw new Error(`file row ${fileId} not found`);
@@ -66,7 +71,6 @@ export async function runParse(jobId: string, fileId: string): Promise<void> {
   await db
     .update(jobs)
     .set({
-      status: "completed",
       stage: "profile",
       processedRows: result.rowCount,
       totalRows: result.rowCount,

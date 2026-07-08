@@ -12,11 +12,13 @@
   },
   "dependencies": {
     "@adc/db": "workspace:*",
+    "@adc/detectors": "workspace:*",
     "@adc/parsing": "workspace:*",
     "@adc/shared": "workspace:*",
     "@adc/storage": "workspace:*",
     "bullmq": "^5.34.6",
     "drizzle-orm": "^0.38.3",
+    "exceljs": "^4.4.0",
     "ioredis": "^5.4.2",
     "zod": "^3.24.1"
   },

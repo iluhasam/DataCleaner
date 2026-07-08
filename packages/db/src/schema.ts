@@ -1,4 +1,13 @@
-import { integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import type { FileWarning } from "@adc/shared";
 import type { Checkpoint } from "@adc/storage";
 
@@ -25,6 +34,11 @@ export const inferredType = pgEnum("inferred_type", [
   "phone",
   "unknown",
 ]);
+
+export const issueSeverity = pgEnum("issue_severity", ["info", "warning", "error"]);
+export const diffKind = pgEnum("diff_kind", ["cell_update", "row_delete"]);
+export const diffStatus = pgEnum("diff_status", ["proposed", "accepted", "rejected"]);
+export const exportStatus = pgEnum("export_status", ["idle", "running", "ready", "failed"]);
 
 export const jobs = pgTable("jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -55,6 +69,10 @@ export const files = pgTable("files", {
   rowCount: integer("row_count"),
   indexCheckpoints: jsonb("index_checkpoints").$type<Checkpoint[]>().notNull().default([]),
   warnings: jsonb("warnings").$type<FileWarning[]>().notNull().default([]),
+  exportStatus: exportStatus("export_status").notNull().default("idle"),
+  cleanFileKey: text("clean_file_key"),
+  reportKey: text("report_key"),
+  exportFailureReason: text("export_failure_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -66,4 +84,32 @@ export const fileColumns = pgTable("file_columns", {
   inferredType: inferredType("inferred_type").notNull(),
   sampleValues: jsonb("sample_values").$type<string[]>().notNull().default([]),
   nonEmptyCount: integer("non_empty_count").notNull().default(0),
+});
+
+// Every finding is persisted as an issue (powers the grouped summary + flags).
+export const issues = pgTable("issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fileId: uuid("file_id").notNull(),
+  detector: text("detector").notNull(),
+  rowId: text("row_id").notNull(),
+  column: text("column"),
+  code: text("code").notNull(),
+  severity: issueSeverity("severity").notNull(),
+  confidence: real("confidence").notNull(),
+});
+
+// Findings that carry a fix become proposed diffs (accept/reject).
+export const diffs = pgTable("diffs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fileId: uuid("file_id").notNull(),
+  rowId: text("row_id").notNull(),
+  column: text("column"),
+  kind: diffKind("kind").notNull(),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  detector: text("detector").notNull(),
+  code: text("code").notNull(),
+  confidence: real("confidence").notNull(),
+  reasoning: text("reasoning").notNull(),
+  status: diffStatus("status").notNull().default("proposed"),
 });

@@ -2,7 +2,9 @@ export {
   createStorage,
   ensureBucket,
   putStream,
+  putUpload,
   getBuffer,
+  getObjectStream,
   getRange,
   type S3Config,
   type Storage,
@@ -10,6 +12,7 @@ export {
 export {
   writeRowsAsNdjson,
   readNdjsonPage,
+  readAllRows,
   type Checkpoint,
   type NdjsonWriteResult,
   type WriteOptions,

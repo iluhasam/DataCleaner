@@ -6,6 +6,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
 
 export interface S3Config {
   endpoint: string; // e.g. http://minio:9000
@@ -47,6 +48,24 @@ export async function putStream(
   await s.client.send(
     new PutObjectCommand({ Bucket: s.bucket, Key: key, Body: body, ContentType: contentType }),
   );
+}
+
+export async function putUpload(
+  s: Storage,
+  key: string,
+  body: Readable,
+  contentType?: string,
+): Promise<void> {
+  const upload = new Upload({
+    client: s.client,
+    params: { Bucket: s.bucket, Key: key, Body: body, ContentType: contentType },
+  });
+  await upload.done();
+}
+
+export async function getObjectStream(s: Storage, key: string): Promise<Readable> {
+  const res = await s.client.send(new GetObjectCommand({ Bucket: s.bucket, Key: key }));
+  return res.Body as Readable;
 }
 
 export async function getBuffer(s: Storage, key: string): Promise<Buffer> {

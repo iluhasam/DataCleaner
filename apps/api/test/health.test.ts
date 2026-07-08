@@ -6,7 +6,9 @@ vi.mock("../src/clients", () => ({
   db: {},
   storage: {},
   parseQueue: { add: async () => undefined },
+  exportQueue: { add: async () => undefined },
   PARSE_QUEUE: "parse",
+  EXPORT_QUEUE: "export",
 }));
 vi.mock("../src/redis/client", () => ({
   redis: { ping: async () => "PONG" },

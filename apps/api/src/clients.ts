@@ -15,7 +15,9 @@ export const storage = createStorage({
 });
 
 export const PARSE_QUEUE = "parse";
+export const EXPORT_QUEUE = "export";
 
-export const parseQueue = new Queue(PARSE_QUEUE, {
-  connection: { host: env.REDIS_HOST, port: env.REDIS_PORT },
-});
+const queueConnection = { host: env.REDIS_HOST, port: env.REDIS_PORT };
+
+export const parseQueue = new Queue(PARSE_QUEUE, { connection: queueConnection });
+export const exportQueue = new Queue(EXPORT_QUEUE, { connection: queueConnection });

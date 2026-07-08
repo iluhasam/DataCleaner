@@ -1,9 +1,10 @@
 import { once } from "node:events";
+import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
 import { Upload } from "@aws-sdk/lib-storage";
 import type { RowRecord } from "@adc/shared";
 import type { ParsedRow } from "@adc/parsing";
-import { getRange, type Storage } from "./s3";
+import { getObjectStream, getRange, type Storage } from "./s3";
 
 /** A pagination anchor: byte offset of the line where `rowIndex` begins. */
 export interface Checkpoint {
@@ -64,6 +65,17 @@ export async function writeRowsAsNdjson(
   }
 
   return { rowCount, byteLength: byteOffset, checkpoints };
+}
+
+/** Streams every row of an NDJSON artifact, one at a time (for detectors / export). */
+export async function* readAllRows(s: Storage, key: string): AsyncGenerator<RowRecord> {
+  const stream = await getObjectStream(s, key);
+  const rl = createInterface({ input: stream, crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (line === "") continue;
+    const p = JSON.parse(line) as { rowId: string; i: number; data: Record<string, string | null> };
+    yield { rowId: p.rowId, index: p.i, data: p.data };
+  }
 }
 
 export interface ReadPageArgs {

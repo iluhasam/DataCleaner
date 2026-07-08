@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DiffKind } from "./detector";
 
 /**
  * The diff model — the heart of the product.
@@ -10,17 +11,17 @@ export type DiffStatus = z.infer<typeof DiffStatus>;
 
 export const Diff = z.object({
   id: z.string().uuid(),
-  jobId: z.string().uuid(),
-  /** Stable identifier of the source row (assigned at parse time, not the file's row number). */
+  fileId: z.string().uuid(),
+  /** Stable identifier of the source row (assigned at parse time). */
   rowId: z.string(),
-  column: z.string(),
+  /** null for row-level diffs (e.g. row_delete). */
+  column: z.string().nullable(),
+  kind: DiffKind,
   oldValue: z.string().nullable(),
   newValue: z.string().nullable(),
-  /** Which detector proposed this change, e.g. "email", "exact-duplicate". */
   detector: z.string(),
   /** 0..1. Auto-accept ("accept all") is only allowed for deterministic detectors at >= 0.95. */
   confidence: z.number().min(0).max(1),
-  /** Human-readable justification shown in the UI and the change report. */
   reasoning: z.string(),
   status: DiffStatus,
 });

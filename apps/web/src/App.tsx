@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDiffs, getIssues, getJob, getProfile, getQuestions } from "./lib/api";
+import { getDiffs, getIssues, getJob, getMe, getProfile, getQuestions, logout, verifyToken } from "./lib/api";
+import { Login } from "./components/Login";
 import { Uploader } from "./components/Uploader";
 import { ProfilePanel } from "./components/ProfilePanel";
 import { ConsentBar } from "./components/ConsentBar";
@@ -15,8 +16,22 @@ interface Ids {
 }
 
 export function App() {
-  const [ids, setIds] = useState<Ids | null>(null);
   const qc = useQueryClient();
+  const [ids, setIds] = useState<Ids | null>(null);
+
+  // Magic-link callback: /auth?token=… → verify → clean URL → refresh session.
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (!token) return;
+    verifyToken(token)
+      .catch(() => undefined)
+      .finally(() => {
+        window.history.replaceState({}, "", "/");
+        void qc.invalidateQueries({ queryKey: ["me"] });
+      });
+  }, [qc]);
+
+  const me = useQuery({ queryKey: ["me"], queryFn: getMe, retry: false });
 
   const job = useQuery({
     queryKey: ["job", ids?.jobId],
@@ -38,13 +53,13 @@ export function App() {
     refetchInterval: (q) => (q.state.data?.file.llmStatus === "running" ? 1200 : false),
   });
   const llmStatus = profile.data?.file.llmStatus;
-  // When the LLM layer finishes, pull its freshly-added suggestions.
   useEffect(() => {
     if (llmStatus === "ready" && ids) {
       void qc.invalidateQueries({ queryKey: ["issues", ids.fileId] });
       void qc.invalidateQueries({ queryKey: ["diffs", ids.fileId] });
     }
   }, [llmStatus, ids, qc]);
+
   const issues = useQuery({
     queryKey: ["issues", ids?.fileId],
     queryFn: () => getIssues(ids!.fileId),
@@ -69,23 +84,40 @@ export function App() {
     }
   };
 
+  const doLogout = async () => {
+    await logout();
+    setIds(null);
+    await qc.invalidateQueries({ queryKey: ["me"] });
+  };
+
+  if (me.isLoading) {
+    return <div className="flex min-h-screen items-center justify-center text-slate-400">…</div>;
+  }
+  if (me.isError || !me.data) return <Login />;
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="mx-auto max-w-6xl px-6 py-10">
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold">AI Data Cleaner</h1>
-            <p className="text-sm text-slate-500">Итерация 4 — ИИ: классификация колонок и нормализация текста</p>
+            <p className="text-sm text-slate-500">
+              Итерация 5 — вход, лимиты, автоудаление
+            </p>
           </div>
-          {ids && (
-            <button
-              type="button"
-              onClick={() => setIds(null)}
-              className="text-sm text-slate-500 hover:text-slate-800"
-            >
-              Загрузить другой файл
+          <div className="flex items-center gap-3 text-sm">
+            {ids && (
+              <button onClick={() => setIds(null)} className="text-slate-500 hover:text-slate-800">
+                Другой файл
+              </button>
+            )}
+            <span className="text-slate-400">
+              {me.data.user.email} · {me.data.user.plan}
+            </span>
+            <button onClick={() => void doLogout()} className="text-slate-500 hover:text-slate-800">
+              Выйти
             </button>
-          )}
+          </div>
         </header>
 
         {!ids && <Uploader onUploaded={setIds} />}

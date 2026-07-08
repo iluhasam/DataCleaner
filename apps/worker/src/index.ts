@@ -1,4 +1,4 @@
-import { Worker, type ConnectionOptions } from "bullmq";
+import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import { eq } from "drizzle-orm";
 import { files, jobs } from "@adc/db";
 import { db } from "./clients";
@@ -6,11 +6,14 @@ import { env } from "./env";
 import { runParse } from "./stages/parse";
 import { runDetect } from "./stages/detect";
 import { runExport } from "./stages/export";
+import { runCleanup } from "./stages/cleanup";
+import { NonRetryableError } from "./errors";
 
 const connection: ConnectionOptions = { host: env.REDIS_HOST, port: env.REDIS_PORT };
 const PARSE_QUEUE = "parse";
 const DETECT_QUEUE = "detect";
 const EXPORT_QUEUE = "export";
+const CLEANUP_QUEUE = "cleanup";
 
 interface ParseJobData {
   jobId: string;
@@ -33,7 +36,19 @@ const worker = new Worker<ParseJobData>(
     const { jobId, fileId } = job.data;
     // Log ids only — never cell values.
     console.log(`[worker] parse start job=${jobId} file=${fileId} attempt=${job.attemptsMade + 1}`);
-    await runParse(jobId, fileId);
+    try {
+      await runParse(jobId, fileId);
+    } catch (err) {
+      if (err instanceof NonRetryableError) {
+        await db
+          .update(jobs)
+          .set({ status: "failed", failureReason: err.message, updatedAt: new Date() })
+          .where(eq(jobs.id, jobId));
+        console.log(`[worker] job ${jobId} failed permanently: ${err.message}`);
+        return;
+      }
+      throw err;
+    }
     console.log(`[worker] parse done job=${jobId}`);
     await runDetect(jobId, fileId);
   },
@@ -65,6 +80,25 @@ const exportWorker = new Worker<{ fileId: string }>(
   { connection, concurrency: 2 },
 );
 
+// Retention: schedule a daily cleanup (repeatable, survives restarts via Redis).
+const cleanupQueue = new Queue(CLEANUP_QUEUE, { connection });
+void cleanupQueue.add(
+  "daily",
+  {},
+  { repeat: { every: 24 * 60 * 60 * 1000 }, jobId: "daily-cleanup", removeOnComplete: true },
+);
+const cleanupWorker = new Worker(
+  CLEANUP_QUEUE,
+  async () => {
+    const n = await runCleanup(env.FILE_TTL_DAYS);
+    console.log(`[worker] cleanup removed ${n} expired file(s)`);
+  },
+  { connection },
+);
+cleanupWorker.on("failed", (job, err) =>
+  console.error(`[worker] cleanup job ${job?.id} failed: ${err.message}`),
+);
+
 worker.on("ready", () => console.log("[worker] ready, connected to Redis"));
 exportWorker.on("failed", (job, err) =>
   console.error(`[worker] export job ${job?.id} failed: ${err.message}`),
@@ -85,7 +119,12 @@ worker.on("failed", async (job, err) => {
 
 const shutdown = async (signal: string): Promise<void> => {
   console.log(`[worker] ${signal} received, closing`);
-  await Promise.all([worker.close(), detectWorker.close(), exportWorker.close()]);
+  await Promise.all([
+    worker.close(),
+    detectWorker.close(),
+    exportWorker.close(),
+    cleanupWorker.close(),
+  ]);
   process.exit(0);
 };
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

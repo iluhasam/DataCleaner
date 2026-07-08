@@ -5,6 +5,7 @@ export {
   putUpload,
   getBuffer,
   getObjectStream,
+  deleteObject,
   getRange,
   type S3Config,
   type Storage,

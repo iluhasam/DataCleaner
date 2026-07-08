@@ -1,6 +1,7 @@
 import { Readable } from "node:stream";
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -61,6 +62,10 @@ export async function putUpload(
     params: { Bucket: s.bucket, Key: key, Body: body, ContentType: contentType },
   });
   await upload.done();
+}
+
+export async function deleteObject(s: Storage, key: string): Promise<void> {
+  await s.client.send(new DeleteObjectCommand({ Bucket: s.bucket, Key: key }));
 }
 
 export async function getObjectStream(s: Storage, key: string): Promise<Readable> {

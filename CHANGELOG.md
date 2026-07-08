@@ -5,6 +5,27 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 
 ## [Unreleased]
 
+## [0.5.0] — Iteration 5 (MVP complete)
+
+### Added
+
+- Passwordless auth: `users` + `magic_links` tables, magic-link request/verify,
+  signed-JWT session in an httpOnly cookie, `EmailSender` abstraction (dev-log default,
+  SMTP via env). Routes: `/auth/request`, `/auth/verify`, `/auth/me`, `/auth/logout`.
+- Ownership: `files`/`jobs` carry `user_id`; all file/diff/export/question routes require
+  a session and reject files the caller doesn't own (404).
+- Limits: free plan = 3 files/month (upload → 402 over cap) and ≤1000 rows/file
+  (parse fails permanently with an upgrade message; no silent truncation). `paid` flag stub.
+- Retention: daily BullMQ repeatable cleanup deletes files older than `FILE_TTL_DAYS`
+  (default 7) — object storage first, then all derived DB rows.
+- Web: login screen (magic link, dev link surfaced), auth-gated app, header with
+  email/plan/logout, privacy note.
+- Migration 0004.
+
+### Notes
+
+- Email is `dev-log` by default (no real delivery); the change report (.xlsx) shipped in Iteration 2.
+
 ## [0.4.0] — Iteration 4
 
 ### Added

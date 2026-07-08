@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { asc, eq } from "drizzle-orm";
-import { fileColumns, files, jobs } from "@adc/db";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { fileColumns, files, jobs, users } from "@adc/db";
 import { putStream, readNdjsonPage } from "@adc/storage";
 import {
   ConsentRequest,
@@ -15,6 +15,12 @@ import {
 import { db, storage, parseQueue, detectQueue } from "../clients";
 
 const EXT_TO_FORMAT: Record<string, FileFormat> = { csv: "csv", xlsx: "xlsx" };
+const FREE_FILES_PER_MONTH = 3;
+
+function startOfMonth(): Date {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
 
 const RowsQuery = z.object({
   offset: z.coerce.number().int().nonnegative().default(0),
@@ -43,15 +49,31 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(413).send({ error: "Файл больше 20 МБ — лимит MVP." });
     }
 
+    const userId = req.user!.userId;
+    // Free-tier limit: 3 files per calendar month.
+    const userRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if ((userRows[0]?.plan ?? "free") === "free") {
+      const countRes = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(files)
+        .where(and(eq(files.userId, userId), gte(files.createdAt, startOfMonth())));
+      if ((countRes[0]?.n ?? 0) >= FREE_FILES_PER_MONTH) {
+        return reply
+          .status(402)
+          .send({ error: `Free-тариф: ${FREE_FILES_PER_MONTH} файла в месяц. Обновите тариф.` });
+      }
+    }
+
     const jobId = randomUUID();
     const fileId = randomUUID();
     const sourceKey = `source/${fileId}.${format}`;
 
     await putStream(storage, sourceKey, buffer, data.mimetype);
 
-    await db.insert(jobs).values({ id: jobId, fileId, status: "pending", stage: "upload" });
+    await db.insert(jobs).values({ id: jobId, userId, fileId, status: "pending", stage: "upload" });
     await db.insert(files).values({
       id: fileId,
+      userId,
       jobId,
       originalFilename: data.filename,
       format,
@@ -70,7 +92,7 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
   // ── Job progress (polled by the UI). ──
   app.get("/jobs/:id", async (req, reply) => {
     const { id } = req.params as { id: string };
-    const row = await db.query.jobs.findFirst({ where: eq(jobs.id, id) });
+    const row = await db.query.jobs.findFirst({ where: and(eq(jobs.id, id), eq(jobs.userId, req.user!.userId)) });
     if (!row) return reply.status(404).send({ error: "Задача не найдена." });
 
     const body: JobProgress = {
@@ -88,7 +110,7 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
   // ── File profile: columns, types, samples, warnings. ──
   app.get("/files/:id/profile", async (req, reply) => {
     const { id } = req.params as { id: string };
-    const file = await db.query.files.findFirst({ where: eq(files.id, id) });
+    const file = await db.query.files.findFirst({ where: and(eq(files.id, id), eq(files.userId, req.user!.userId)) });
     if (!file) return reply.status(404).send({ error: "Файл не найден." });
 
     const cols = await db
@@ -133,7 +155,7 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
     const parsed = ConsentRequest.safeParse(req.body);
     if (!parsed.success) return reply.status(400).send({ error: "Неверный запрос." });
 
-    const file = await db.query.files.findFirst({ where: eq(files.id, id) });
+    const file = await db.query.files.findFirst({ where: and(eq(files.id, id), eq(files.userId, req.user!.userId)) });
     if (!file) return reply.status(404).send({ error: "Файл не найден." });
 
     await db
@@ -151,7 +173,7 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
     if (!parsed.success) return reply.status(400).send({ error: "Неверные параметры пагинации." });
     const { offset, limit } = parsed.data;
 
-    const file = await db.query.files.findFirst({ where: eq(files.id, id) });
+    const file = await db.query.files.findFirst({ where: and(eq(files.id, id), eq(files.userId, req.user!.userId)) });
     if (!file) return reply.status(404).send({ error: "Файл не найден." });
 
     const total = file.rowCount ?? 0;

@@ -1,9 +1,12 @@
 import { eq } from "drizzle-orm";
-import { fileColumns, files, jobs } from "@adc/db";
+import { fileColumns, files, jobs, users } from "@adc/db";
 import { parseFile } from "@adc/parsing";
 import { getBuffer, writeRowsAsNdjson } from "@adc/storage";
 import { db, storage } from "../clients";
 import { ColumnSampler } from "../profile";
+import { NonRetryableError } from "../errors";
+
+const FREE_MAX_ROWS = 1000;
 
 /**
  * parse + profile stages: download the immutable source, parse it into canonical
@@ -44,6 +47,16 @@ export async function runParse(jobId: string, fileId: string): Promise<void> {
     });
   } finally {
     clearInterval(ticker);
+  }
+
+  // Free-tier row limit — permanent failure (no retry).
+  if (file.userId) {
+    const u = await db.select({ plan: users.plan }).from(users).where(eq(users.id, file.userId)).limit(1);
+    if ((u[0]?.plan ?? "free") === "free" && result.rowCount > FREE_MAX_ROWS) {
+      throw new NonRetryableError(
+        `Free-тариф: до ${FREE_MAX_ROWS} строк, в файле ${result.rowCount}. Обновите тариф.`,
+      );
+    }
   }
 
   await db.update(jobs).set({ stage: "profile", updatedAt: new Date() }).where(eq(jobs.id, jobId));

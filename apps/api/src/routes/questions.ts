@@ -5,6 +5,18 @@ import { AnswerRequest, type FileQuestions } from "@adc/shared";
 import { db, detectQueue } from "../clients";
 
 export async function questionRoutes(app: FastifyInstance): Promise<void> {
+  // Ownership: every route here is /files/:id/… — reject files the caller doesn't own.
+  app.addHook("preHandler", async (req, reply) => {
+    const id = (req.params as { id?: string }).id;
+    if (!id) return;
+    const owned = await db
+      .select({ id: files.id })
+      .from(files)
+      .where(and(eq(files.id, id), eq(files.userId, req.user!.userId)))
+      .limit(1);
+    if (!owned[0]) await reply.status(404).send({ error: "Файл не найден." });
+  });
+
   // Open questions + current answers/settings for a file.
   app.get("/files/:id/questions", async (req, reply) => {
     const { id } = req.params as { id: string };

@@ -1,8 +1,11 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
+import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import { env } from "./env";
+import { requireAuth } from "./auth/guard";
 import { healthRoutes } from "./routes/health";
+import { authRoutes } from "./routes/auth";
 import { fileRoutes } from "./routes/files";
 import { reviewRoutes } from "./routes/review";
 import { questionRoutes } from "./routes/questions";
@@ -19,13 +22,21 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
-  await app.register(cors, { origin: true });
+  await app.register(cors, { origin: env.WEB_URL, credentials: true });
+  await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 
+  // Public routes.
   await app.register(healthRoutes);
-  await app.register(fileRoutes);
-  await app.register(reviewRoutes);
-  await app.register(questionRoutes);
+  await app.register(authRoutes);
+
+  // Authenticated routes (session required, ownership enforced inside).
+  await app.register(async (protectedApp) => {
+    protectedApp.addHook("preHandler", requireAuth);
+    await protectedApp.register(fileRoutes);
+    await protectedApp.register(reviewRoutes);
+    await protectedApp.register(questionRoutes);
+  });
 
   return app;
 }

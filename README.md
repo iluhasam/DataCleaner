@@ -98,6 +98,17 @@ API (I4): `POST /files/:id/consent`. To enable, set `LLM_*` in `.env`
 (e.g. OpenRouter: `LLM_PROVIDER=openai-compatible`, `LLM_BASE_URL=https://openrouter.ai/api/v1`,
 `LLM_API_KEY=...`, `LLM_MODEL=<a free-tier model id>`).
 
+**Accounts, limits & retention (Iteration 5).** Passwordless login via magic link
+(email → one-time token → signed JWT in an httpOnly cookie). Every file belongs to a
+user; all file/diff/export routes require a session and enforce ownership. Free plan:
+3 files/month, ≤1000 rows/file (over-limit fails with a clear message, never silently
+truncated); `paid` is a flag stub (no Stripe). Uploaded files and all derived data are
+deleted after 7 days by a daily cleanup job (privacy). Email delivery is pluggable:
+`dev-log` by default (the magic link is logged and returned to the client for local
+use); set `EMAIL_PROVIDER=smtp` + `SMTP_*` for real delivery.
+
+API (I5): `POST /auth/request` · `POST /auth/verify` · `GET /auth/me` · `POST /auth/logout`
+
 **Known limitations (Iteration 1).** XLSX is parsed via exceljs `load()` (whole
 workbook) rather than its streaming reader, which crashes on many files — bounded by
 the 20 MB upload cap; the row interface stays streaming so this is swappable later.
@@ -123,7 +134,7 @@ Each stage is its own queue step; failure of one stage doesn't kill the job (ret
 - [x] **Iteration 2** — 3 deterministic detectors (empty, exact dup, email) + diff model + accept/reject UI + export *(first demo)*
 - [x] **Iteration 3** — phones, dates, case/whitespace, numbers-as-text, fuzzy duplicates
 - [x] **Iteration 4** — LLM layer (column classification, text normalisation) + cache + token budget
-- [ ] **Iteration 5** — auth (magic link), limits, file TTL cron, change report, UX polish
+- [x] **Iteration 5** — auth (magic link), limits, file TTL cron, change report, UX polish
 
 ---
 

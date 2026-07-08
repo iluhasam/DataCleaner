@@ -15,92 +15,66 @@ import type {
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-async function json<T>(res: Response): Promise<T> {
+export interface AuthUser {
+  id: string;
+  email: string;
+  plan: "free" | "paid";
+}
+
+/** All requests send the session cookie (credentials: include). */
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, { credentials: "include", ...init });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `Ошибка запроса (${res.status})`);
+    const err = new Error(body.error ?? `Ошибка запроса (${res.status})`) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
   return (await res.json()) as T;
 }
 
-export async function fetchHealth(): Promise<HealthResponse> {
-  return json<HealthResponse>(await fetch(`${API_URL}/health`));
+function jsonBody(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
+// ── Auth ──
+export const requestMagicLink = (email: string) =>
+  request<{ sent: boolean; devLink?: string }>("/auth/request", jsonBody("POST", { email }));
+export const verifyToken = (token: string) =>
+  request<{ user: AuthUser }>("/auth/verify", jsonBody("POST", { token }));
+export const getMe = () => request<{ user: AuthUser }>("/auth/me");
+export const logout = () => request<{ ok: boolean }>("/auth/logout", { method: "POST" });
+
+// ── Health ──
+export const fetchHealth = () => request<HealthResponse>("/health");
+
+// ── Files ──
 export async function uploadFile(file: File): Promise<UploadResponse> {
   const form = new FormData();
   form.append("file", file);
-  return json<UploadResponse>(await fetch(`${API_URL}/files`, { method: "POST", body: form }));
+  return request<UploadResponse>("/files", { method: "POST", body: form });
 }
+export const getJob = (jobId: string) => request<JobProgress>(`/jobs/${jobId}`);
+export const getProfile = (fileId: string) => request<FileProfile>(`/files/${fileId}/profile`);
+export const getRows = (fileId: string, offset: number, limit: number) =>
+  request<RowsPage>(`/files/${fileId}/rows?offset=${offset}&limit=${limit}`);
 
-export async function getJob(jobId: string): Promise<JobProgress> {
-  return json<JobProgress>(await fetch(`${API_URL}/jobs/${jobId}`));
-}
+export const getIssues = (fileId: string) => request<IssueSummary>(`/files/${fileId}/issues`);
+export const getDiffs = (fileId: string, status?: string) =>
+  request<Diff[]>(`/files/${fileId}/diffs?${status ? `status=${status}&` : ""}limit=1000`);
+export const reviewDiffs = (fileId: string, body: DiffReviewRequest) =>
+  request<DiffReviewResponse>(`/files/${fileId}/diffs`, jsonBody("PATCH", body));
 
-export async function getProfile(fileId: string): Promise<FileProfile> {
-  return json<FileProfile>(await fetch(`${API_URL}/files/${fileId}/profile`));
-}
+export const startExport = (fileId: string) =>
+  request(`/files/${fileId}/export`, { method: "POST" });
+export const getExport = (fileId: string) => request<ExportInfo>(`/files/${fileId}/export`);
+export const downloadUrl = (fileId: string, which: "clean" | "report") =>
+  `${API_URL}/files/${fileId}/download?which=${which}`;
 
-export async function getRows(fileId: string, offset: number, limit: number): Promise<RowsPage> {
-  return json<RowsPage>(
-    await fetch(`${API_URL}/files/${fileId}/rows?offset=${offset}&limit=${limit}`),
-  );
-}
+export const setConsent = (fileId: string, consent: boolean) =>
+  request(`/files/${fileId}/consent`, jsonBody("POST", { consent }));
 
-export async function getIssues(fileId: string): Promise<IssueSummary> {
-  return json<IssueSummary>(await fetch(`${API_URL}/files/${fileId}/issues`));
-}
-
-export async function getDiffs(fileId: string, status?: string): Promise<Diff[]> {
-  const qs = status ? `?status=${status}&limit=1000` : "?limit=1000";
-  return json<Diff[]>(await fetch(`${API_URL}/files/${fileId}/diffs${qs}`));
-}
-
-export async function reviewDiffs(
-  fileId: string,
-  body: DiffReviewRequest,
-): Promise<DiffReviewResponse> {
-  return json<DiffReviewResponse>(
-    await fetch(`${API_URL}/files/${fileId}/diffs`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  );
-}
-
-export async function startExport(fileId: string): Promise<void> {
-  await json(await fetch(`${API_URL}/files/${fileId}/export`, { method: "POST" }));
-}
-
-export async function getExport(fileId: string): Promise<ExportInfo> {
-  return json<ExportInfo>(await fetch(`${API_URL}/files/${fileId}/export`));
-}
-
-export function downloadUrl(fileId: string, which: "clean" | "report"): string {
-  return `${API_URL}/files/${fileId}/download?which=${which}`;
-}
-
-export async function setConsent(fileId: string, consent: boolean): Promise<void> {
-  await json(
-    await fetch(`${API_URL}/files/${fileId}/consent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ consent }),
-    }),
-  );
-}
-
-export async function getQuestions(fileId: string): Promise<FileQuestions> {
-  return json<FileQuestions>(await fetch(`${API_URL}/files/${fileId}/questions`));
-}
-
-export async function answer(fileId: string, body: AnswerRequest): Promise<void> {
-  await json(
-    await fetch(`${API_URL}/files/${fileId}/answers`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  );
-}
+export const getQuestions = (fileId: string) =>
+  request<FileQuestions>(`/files/${fileId}/questions`);
+export const answer = (fileId: string, body: AnswerRequest) =>
+  request(`/files/${fileId}/answers`, jsonBody("POST", body));

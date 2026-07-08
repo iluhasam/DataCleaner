@@ -41,9 +41,28 @@ export const diffKind = pgEnum("diff_kind", ["cell_update", "row_delete"]);
 export const diffStatus = pgEnum("diff_status", ["proposed", "accepted", "rejected"]);
 export const exportStatus = pgEnum("export_status", ["idle", "running", "ready", "failed"]);
 export const llmStatus = pgEnum("llm_status", ["idle", "running", "ready", "skipped", "failed"]);
+export const userPlan = pgEnum("user_plan", ["free", "paid"]);
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  plan: userPlan("plan").notNull().default("free"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// One-time login tokens (magic link). Stored as a hash; TTL enforced by expires_at.
+export const magicLinks = pgTable("magic_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const jobs = pgTable("jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id"),
   fileId: uuid("file_id"),
   status: jobStatus("status").notNull().default("pending"),
   stage: pipelineStage("stage"),
@@ -56,6 +75,7 @@ export const jobs = pgTable("jobs", {
 
 export const files = pgTable("files", {
   id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id"),
   jobId: uuid("job_id").notNull(),
   originalFilename: text("original_filename").notNull(),
   format: fileFormat("format").notNull(),

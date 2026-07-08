@@ -14,6 +14,7 @@ const EnvSchema = z.object({
   MINIO_ROOT_USER: z.string(),
   MINIO_ROOT_PASSWORD: z.string(),
   MINIO_BUCKET: z.string().default("adc-files"),
+  FILE_TTL_DAYS: z.coerce.number().int().positive().default(7),
 });
 
 export const env = EnvSchema.parse(process.env);

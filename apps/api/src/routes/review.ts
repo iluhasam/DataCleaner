@@ -16,6 +16,18 @@ const SEVERITY_RANK: Record<string, number> = { error: 0, warning: 1, info: 2 };
 const AUTO_ACCEPT_MIN_CONFIDENCE = 0.95;
 
 export async function reviewRoutes(app: FastifyInstance): Promise<void> {
+  // Ownership: every route here is /files/:id/… — reject files the caller doesn't own.
+  app.addHook("preHandler", async (req, reply) => {
+    const id = (req.params as { id?: string }).id;
+    if (!id) return;
+    const owned = await db
+      .select({ id: files.id })
+      .from(files)
+      .where(and(eq(files.id, id), eq(files.userId, req.user!.userId)))
+      .limit(1);
+    if (!owned[0]) await reply.status(404).send({ error: "Файл не найден." });
+  });
+
   // ── Grouped summary ("summary first" UX) ──
   app.get("/files/:id/issues", async (req, reply) => {
     const { id } = req.params as { id: string };

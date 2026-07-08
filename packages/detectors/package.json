@@ -14,7 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@adc/shared": "workspace:*"
+    "@adc/shared": "workspace:*",
+    "libphonenumber-js": "^1.11.17"
   },
   "devDependencies": {
     "@adc/parsing": "workspace:*",

@@ -9,6 +9,12 @@ const LABEL: Record<string, string> = {
   email_normalized: "Email — регистр/пробелы",
   disposable_email: "Email — одноразовые домены",
   invalid_email: "Email — невалидные",
+  whitespace_trim: "Лишние пробелы",
+  case_normalize: "Разнобой регистра",
+  phone_normalize: "Телефон — формат",
+  invalid_phone: "Телефон — невалидные",
+  number_normalize: "Число — формат",
+  number_ambiguous: "Число — неоднозначный разделитель",
 };
 
 const SEVERITY_COLOR: Record<string, string> = {

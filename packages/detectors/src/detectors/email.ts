@@ -1,8 +1,8 @@
 import type { Detector, Finding } from "@adc/shared";
 import { isDisposableDomain } from "./disposable-domains";
+import { isEmailColumn, names } from "../routing";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_COLUMN_RE = /e-?mail|почт|mail/i;
 
 /**
  * Validates email columns. Emits:
@@ -14,9 +14,7 @@ const EMAIL_COLUMN_RE = /e-?mail|почт|mail/i;
 export const emailDetector: Detector = {
   id: "email",
   createRun(ctx) {
-    const columns = ctx.columns
-      .filter((c) => c.inferredType === "email" || EMAIL_COLUMN_RE.test(c.name))
-      .map((c) => c.name);
+    const columns = names(ctx.columns, isEmailColumn);
     const findings: Finding[] = [];
 
     return {

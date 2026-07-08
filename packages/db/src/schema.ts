@@ -8,7 +8,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { FileWarning } from "@adc/shared";
+import type { FileWarning, QuestionOption } from "@adc/shared";
 import type { Checkpoint } from "@adc/storage";
 
 export const jobStatus = pgEnum("job_status", ["pending", "running", "completed", "failed"]);
@@ -112,4 +112,24 @@ export const diffs = pgTable("diffs", {
   confidence: real("confidence").notNull(),
   reasoning: text("reasoning").notNull(),
   status: diffStatus("status").notNull().default("proposed"),
+});
+
+// Open clarifications a detector needs (e.g. ambiguous date order). Regenerated each detect run.
+export const columnQuestions = pgTable("column_questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fileId: uuid("file_id").notNull(),
+  detector: text("detector").notNull(),
+  column: text("column").notNull(),
+  code: text("code").notNull(),
+  prompt: text("prompt").notNull(),
+  options: jsonb("options").$type<QuestionOption[]>().notNull().default([]),
+});
+
+// User answers / settings fed back into the next detect run. Persist across runs.
+export const columnAnswers = pgTable("column_answers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fileId: uuid("file_id").notNull(),
+  column: text("column").notNull(),
+  code: text("code").notNull(),
+  value: text("value").notNull(),
 });

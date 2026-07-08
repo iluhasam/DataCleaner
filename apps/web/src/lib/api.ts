@@ -1,9 +1,11 @@
 import type {
+  AnswerRequest,
   Diff,
   DiffReviewRequest,
   DiffReviewResponse,
   ExportInfo,
   FileProfile,
+  FileQuestions,
   HealthResponse,
   IssueSummary,
   JobProgress,
@@ -77,4 +79,18 @@ export async function getExport(fileId: string): Promise<ExportInfo> {
 
 export function downloadUrl(fileId: string, which: "clean" | "report"): string {
   return `${API_URL}/files/${fileId}/download?which=${which}`;
+}
+
+export async function getQuestions(fileId: string): Promise<FileQuestions> {
+  return json<FileQuestions>(await fetch(`${API_URL}/files/${fileId}/questions`));
+}
+
+export async function answer(fileId: string, body: AnswerRequest): Promise<void> {
+  await json(
+    await fetch(`${API_URL}/files/${fileId}/answers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
 }

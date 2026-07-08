@@ -15,6 +15,10 @@ const LABEL: Record<string, string> = {
   invalid_phone: "Телефон — невалидные",
   number_normalize: "Число — формат",
   number_ambiguous: "Число — неоднозначный разделитель",
+  date_normalize: "Дата — формат",
+  invalid_date: "Дата — не распознана",
+  date_conflict: "Дата — противоречивые форматы",
+  fuzzy_duplicate: "Похожие строки (нечёткие дубли)",
 };
 
 const SEVERITY_COLOR: Record<string, string> = {

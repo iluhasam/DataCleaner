@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IssueSeverity } from "./detector";
+import { ColumnQuestion, IssueSeverity } from "./detector";
 import { DiffStatus } from "./diff";
 
 /** A persisted issue (every finding becomes one). Powers the grouped summary + flags. */
@@ -58,6 +58,19 @@ export type DiffReviewResponse = z.infer<typeof DiffReviewResponse>;
 /** Export lifecycle for the clean file + change report. */
 export const ExportStatus = z.enum(["idle", "running", "ready", "failed"]);
 export type ExportStatus = z.infer<typeof ExportStatus>;
+
+export const AnswerRequest = z.object({
+  column: z.string(),
+  code: z.string(),
+  value: z.string(),
+});
+export type AnswerRequest = z.infer<typeof AnswerRequest>;
+
+export const FileQuestions = z.object({
+  questions: z.array(ColumnQuestion),
+  answers: z.array(AnswerRequest),
+});
+export type FileQuestions = z.infer<typeof FileQuestions>;
 
 export const ExportInfo = z.object({
   status: ExportStatus,

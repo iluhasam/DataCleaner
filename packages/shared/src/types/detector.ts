@@ -42,18 +42,43 @@ export interface DetectorRowInput {
   data: Record<string, string | null>;
 }
 
+/** A clarification a detector needs from the user (e.g. ambiguous date order). */
+export const QuestionOption = z.object({ value: z.string(), label: z.string() });
+export type QuestionOption = z.infer<typeof QuestionOption>;
+
+export const ColumnQuestion = z.object({
+  detector: z.string(),
+  /** Column the question is about ("" for file-level questions like a dedup key). */
+  column: z.string(),
+  code: z.string(),
+  prompt: z.string(),
+  options: z.array(QuestionOption),
+});
+export type ColumnQuestion = z.infer<typeof ColumnQuestion>;
+
+/** A user's answer to a previously-asked question, fed back into the next detect run. */
+export interface ColumnAnswer {
+  column: string;
+  code: string;
+  value: string;
+}
+
 export interface DetectorContext {
   columns: FileColumn[];
+  /** Answers to earlier questions (empty on the first pass). */
+  answers: ColumnAnswer[];
 }
 
 /**
  * A stateful, single-pass detector run. The engine streams every row through
  * `onRow` (so detectors keep only bounded state — e.g. row hashes for dedup),
- * then collects `finish()`. New detector = new file implementing `Detector`.
+ * then collects `finish()`. A detector may also raise `getQuestions()` when it
+ * needs user input before it can safely suggest. New detector = new file.
  */
 export interface DetectorRun {
   onRow(row: DetectorRowInput): void;
   finish(): Finding[];
+  getQuestions?(): ColumnQuestion[];
 }
 
 export interface Detector {

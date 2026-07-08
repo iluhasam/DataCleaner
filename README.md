@@ -73,6 +73,16 @@ Export overlays **accepted** diffs onto the immutable source → clean `.csv` + 
 API (I2): `GET /files/:id/issues` · `GET /files/:id/diffs` · `PATCH /files/:id/diffs`
 (accept/reject) · `POST /files/:id/export` · `GET /files/:id/download?which=clean|report`
 
+**More detectors & clarifications (Iteration 3).** Added phones (libphonenumber-js,
+default region **BY**), dates (→ ISO), whitespace/case, numbers-as-text, and fuzzy
+duplicates. Detectors are routed by column type so they never propose two fixes for
+one cell. Two hard cases follow the "ask, don't guess" rule via a **question loop**:
+ambiguous slash dates raise a per-column question; fuzzy dedup is opt-in by choosing a
+key column. Answers are stored and fed into a **re-detect** run. Fuzzy matches are
+confidence-capped below the auto-accept threshold — always reviewed manually.
+
+API (I3): `GET /files/:id/questions` · `POST /files/:id/answers` · `POST /files/:id/redetect`
+
 **Known limitations (Iteration 1).** XLSX is parsed via exceljs `load()` (whole
 workbook) rather than its streaming reader, which crashes on many files — bounded by
 the 20 MB upload cap; the row interface stays streaming so this is swappable later.
@@ -96,7 +106,7 @@ Each stage is its own queue step; failure of one stage doesn't kill the job (ret
 - [x] **Iteration 0** — repo, docker-compose, back+front skeleton, CI, health check
 - [x] **Iteration 1** — upload → parse in worker → file profile → virtualized table view
 - [x] **Iteration 2** — 3 deterministic detectors (empty, exact dup, email) + diff model + accept/reject UI + export *(first demo)*
-- [ ] **Iteration 3** — phones, dates, case/whitespace, numbers-as-text, fuzzy duplicates
+- [x] **Iteration 3** — phones, dates, case/whitespace, numbers-as-text, fuzzy duplicates
 - [ ] **Iteration 4** — LLM layer (column classification, text normalisation) + cache + token budget
 - [ ] **Iteration 5** — auth (magic link), limits, file TTL cron, change report, UX polish
 

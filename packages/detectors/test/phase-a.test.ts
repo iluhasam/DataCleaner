@@ -9,8 +9,8 @@ async function* rows(data: Array<Record<string, string | null>>): AsyncGenerator
   let i = 0;
   for (const d of data) yield { rowId: `r${i}`, index: i++, data: d };
 }
-const run = (det: Parameters<typeof runDetectors>[0][number], columns: FileColumn[], data: Array<Record<string, string | null>>) =>
-  runDetectors([det], { columns }, rows(data));
+const run = async (det: Parameters<typeof runDetectors>[0][number], columns: FileColumn[], data: Array<Record<string, string | null>>) =>
+  (await runDetectors([det], { columns, answers: [] }, rows(data))).findings;
 
 describe("whitespace / case detector", () => {
   const columns = [col("name")];

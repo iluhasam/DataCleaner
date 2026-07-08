@@ -15,6 +15,13 @@
       "when": 1783516626341,
       "tag": "0001_grey_living_mummy",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783519444766,
+      "tag": "0002_cuddly_sauron",
+      "breakpoints": true
     }
   ]
 }

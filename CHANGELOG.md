@@ -5,6 +5,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 
 ## [Unreleased]
 
+## [0.3.0] — Iteration 3
+
+### Added
+
+- Detectors: phones (libphonenumber-js, default region BY), dates (→ ISO with
+  DMY/MDY resolution), whitespace/case, numbers-as-text (decimal separators),
+  fuzzy duplicates (Jaro-Winkler + blocking, opt-in key column).
+- Centralized column routing (email/phone/date/number/text) so cell-level detectors
+  never overlap.
+- "Ask, don't guess" question loop: `column_questions` + `column_answers` tables,
+  detector `getQuestions()`, `GET /files/:id/questions`, `POST /files/:id/answers`,
+  `POST /files/:id/redetect`, and a re-detect worker queue.
+- Web: questions panel (answer ambiguous date order) + fuzzy key-column selector.
+
+### Notes
+
+- Fuzzy-duplicate confidence is capped below 0.95 so it can never be bulk-auto-accepted.
+- Fuzzy matching compares near-neighbours after sorting the key (catches typos/case/
+  spacing); token-reordered pairs may be missed — a later refinement.
+
 ## [0.2.0] — Iteration 2
 
 First user-facing demo: find problems → review → export a clean file.

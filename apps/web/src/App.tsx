@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDiffs, getIssues, getJob, getProfile } from "./lib/api";
+import { getDiffs, getIssues, getJob, getProfile, getQuestions } from "./lib/api";
 import { Uploader } from "./components/Uploader";
 import { ProfilePanel } from "./components/ProfilePanel";
+import { QuestionsPanel } from "./components/QuestionsPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { ExportBar } from "./components/ExportBar";
 import { DataTable } from "./components/DataTable";
@@ -44,12 +45,18 @@ export function App() {
     queryFn: () => getDiffs(ids!.fileId),
     enabled: !!ids && done,
   });
+  const questions = useQuery({
+    queryKey: ["questions", ids?.fileId],
+    queryFn: () => getQuestions(ids!.fileId),
+    enabled: !!ids && done,
+  });
+  const fuzzyKey = questions.data?.answers.find((a) => a.code === "fuzzy_key")?.value || undefined;
 
   const refreshReview = () => {
     if (!ids) return;
-    void qc.invalidateQueries({ queryKey: ["issues", ids.fileId] });
-    void qc.invalidateQueries({ queryKey: ["diffs", ids.fileId] });
-    void qc.invalidateQueries({ queryKey: ["export", ids.fileId] });
+    for (const key of ["job", "issues", "diffs", "export", "questions"]) {
+      void qc.invalidateQueries({ queryKey: [key, key === "job" ? ids.jobId : ids.fileId] });
+    }
   };
 
   return (
@@ -58,7 +65,7 @@ export function App() {
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold">AI Data Cleaner</h1>
-            <p className="text-sm text-slate-500">Итерация 2 — детекторы, правки, экспорт</p>
+            <p className="text-sm text-slate-500">Итерация 3 — телефоны, даты, числа, нечёткие дубли</p>
           </div>
           {ids && (
             <button
@@ -93,6 +100,15 @@ export function App() {
         {ids && done && profile.data && (
           <div className="space-y-6">
             <ProfilePanel profile={profile.data} />
+            {questions.data && (
+              <QuestionsPanel
+                fileId={ids.fileId}
+                questions={questions.data.questions}
+                columns={profile.data.columns}
+                fuzzyKey={fuzzyKey}
+                onChanged={refreshReview}
+              />
+            )}
             {issues.data && (
               <ReviewPanel fileId={ids.fileId} summary={issues.data} onChanged={refreshReview} />
             )}

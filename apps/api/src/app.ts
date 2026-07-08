@@ -5,6 +5,7 @@ import { env } from "./env";
 import { healthRoutes } from "./routes/health";
 import { fileRoutes } from "./routes/files";
 import { reviewRoutes } from "./routes/review";
+import { questionRoutes } from "./routes/questions";
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB (MVP cap)
 
@@ -24,6 +25,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(healthRoutes);
   await app.register(fileRoutes);
   await app.register(reviewRoutes);
+  await app.register(questionRoutes);
 
   return app;
 }

@@ -1,4 +1,15 @@
-import type { Detector, DetectorContext, DetectorRowInput, Finding } from "@adc/shared";
+import type {
+  ColumnQuestion,
+  Detector,
+  DetectorContext,
+  DetectorRowInput,
+  Finding,
+} from "@adc/shared";
+
+export interface DetectResult {
+  findings: Finding[];
+  questions: ColumnQuestion[];
+}
 
 /**
  * Runs all detectors in a single streaming pass. Each detector keeps its own
@@ -8,10 +19,12 @@ export async function runDetectors(
   detectors: Detector[],
   ctx: DetectorContext,
   rows: AsyncIterable<DetectorRowInput>,
-): Promise<Finding[]> {
+): Promise<DetectResult> {
   const runs = detectors.map((d) => d.createRun(ctx));
   for await (const row of rows) {
     for (const run of runs) run.onRow(row);
   }
-  return runs.flatMap((run) => run.finish());
+  const findings = runs.flatMap((run) => run.finish());
+  const questions = runs.flatMap((run) => run.getQuestions?.() ?? []);
+  return { findings, questions };
 }

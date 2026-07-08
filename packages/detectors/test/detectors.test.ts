@@ -17,8 +17,9 @@ async function* rows(items: Array<{ data: Record<string, string | null> }>): Asy
   }
 }
 
-function runOne(detector: Parameters<typeof runDetectors>[0][number], columns: FileColumn[], data: Array<Record<string, string | null>>) {
-  return runDetectors([detector], { columns }, rows(data.map((d) => ({ data: d }))));
+async function runOne(detector: Parameters<typeof runDetectors>[0][number], columns: FileColumn[], data: Array<Record<string, string | null>>) {
+  const { findings } = await runDetectors([detector], { columns, answers: [] }, rows(data.map((d) => ({ data: d }))));
+  return findings;
 }
 
 describe("empty detector", () => {
@@ -117,7 +118,7 @@ describe("engine over trap fixtures", () => {
         sampleValues: [],
         nonEmptyCount: 0,
       }));
-      const findings = await runDetectors(ALL_DETECTORS, { columns }, parsed);
+      const { findings } = await runDetectors(ALL_DETECTORS, { columns, answers: [] }, parsed);
       expect(Array.isArray(findings)).toBe(true);
     });
   }

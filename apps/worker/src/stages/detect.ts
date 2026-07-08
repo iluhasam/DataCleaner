@@ -1,8 +1,8 @@
 import { asc, eq } from "drizzle-orm";
-import { diffs, fileColumns, files, issues, jobs } from "@adc/db";
+import { columnAnswers, columnQuestions, diffs, fileColumns, files, issues, jobs } from "@adc/db";
 import { readAllRows } from "@adc/storage";
 import { ALL_DETECTORS, runDetectors } from "@adc/detectors";
-import type { Finding } from "@adc/shared";
+import type { ColumnAnswer } from "@adc/shared";
 import { db, storage } from "../clients";
 
 const INSERT_BATCH = 1000;
@@ -14,21 +14,36 @@ async function insertBatched<T>(rows: T[], insert: (batch: T[]) => Promise<unkno
 }
 
 /**
- * detect + suggest stages: stream canonical rows, run all detectors in one pass,
- * persist every finding as an issue and every fix as a proposed diff. Marks the
- * job completed. Never logs cell values.
+ * detect + suggest stages: stream canonical rows, run all detectors in one pass
+ * (feeding in prior user answers), persist findings as issues + proposed diffs,
+ * and record any open questions. Idempotent — safe to re-run (redetect).
  */
 export async function runDetect(jobId: string, fileId: string): Promise<void> {
-  await db.update(jobs).set({ stage: "detect", updatedAt: new Date() }).where(eq(jobs.id, jobId));
+  await db
+    .update(jobs)
+    .set({ status: "running", stage: "detect", failureReason: null, updatedAt: new Date() })
+    .where(eq(jobs.id, jobId));
 
   const file = await db.query.files.findFirst({ where: eq(files.id, fileId) });
   if (!file || !file.parsedKey) throw new Error(`parsed file ${fileId} not ready`);
+
+  // Clear previous derived detection data (idempotent re-run).
+  await db.delete(issues).where(eq(issues.fileId, fileId));
+  await db.delete(diffs).where(eq(diffs.fileId, fileId));
+  await db.delete(columnQuestions).where(eq(columnQuestions.fileId, fileId));
 
   const columns = await db
     .select()
     .from(fileColumns)
     .where(eq(fileColumns.fileId, fileId))
     .orderBy(asc(fileColumns.position));
+
+  const answerRows = await db.select().from(columnAnswers).where(eq(columnAnswers.fileId, fileId));
+  const answers: ColumnAnswer[] = answerRows.map((a) => ({
+    column: a.column,
+    code: a.code,
+    value: a.value,
+  }));
 
   const ctx = {
     columns: columns.map((c) => ({
@@ -38,9 +53,14 @@ export async function runDetect(jobId: string, fileId: string): Promise<void> {
       sampleValues: c.sampleValues,
       nonEmptyCount: c.nonEmptyCount,
     })),
+    answers,
   };
 
-  const findings: Finding[] = await runDetectors(ALL_DETECTORS, ctx, readAllRows(storage, file.parsedKey));
+  const { findings, questions } = await runDetectors(
+    ALL_DETECTORS,
+    ctx,
+    readAllRows(storage, file.parsedKey),
+  );
 
   await db.update(jobs).set({ stage: "suggest", updatedAt: new Date() }).where(eq(jobs.id, jobId));
 
@@ -71,11 +91,16 @@ export async function runDetect(jobId: string, fileId: string): Promise<void> {
 
   if (issueRows.length > 0) await insertBatched(issueRows, (b) => db.insert(issues).values(b));
   if (diffRows.length > 0) await insertBatched(diffRows, (b) => db.insert(diffs).values(b));
+  if (questions.length > 0) {
+    await db.insert(columnQuestions).values(questions.map((q) => ({ fileId, ...q })));
+  }
 
   await db
     .update(jobs)
     .set({ status: "completed", stage: "suggest", updatedAt: new Date() })
     .where(eq(jobs.id, jobId));
 
-  console.log(`[worker] detect done job=${jobId} issues=${issueRows.length} diffs=${diffRows.length}`);
+  console.log(
+    `[worker] detect done job=${jobId} issues=${issueRows.length} diffs=${diffRows.length} questions=${questions.length}`,
+  );
 }

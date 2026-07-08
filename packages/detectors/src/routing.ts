@@ -8,6 +8,7 @@ import type { FileColumn } from "@adc/shared";
 
 const EMAIL_NAME = /e-?mail|почт|mail/i;
 const PHONE_NAME = /phone|тел|моб|mobile|whats/i;
+const DATE_NAME = /date|дата|дат[аеуы]|рожд|birth|created|signed|срок|день/i;
 
 export function isEmailColumn(c: FileColumn): boolean {
   return c.inferredType === "email" || EMAIL_NAME.test(c.name);
@@ -20,7 +21,7 @@ export function isPhoneColumn(c: FileColumn): boolean {
 
 export function isDateColumn(c: FileColumn): boolean {
   if (isEmailColumn(c) || isPhoneColumn(c)) return false;
-  return c.inferredType === "date";
+  return c.inferredType === "date" || DATE_NAME.test(c.name);
 }
 
 export function isNumberColumn(c: FileColumn): boolean {

@@ -1,6 +1,6 @@
 import { Worker, type ConnectionOptions } from "bullmq";
 import { eq } from "drizzle-orm";
-import { jobs } from "@adc/db";
+import { files, jobs } from "@adc/db";
 import { db } from "./clients";
 import { env } from "./env";
 import { runParse } from "./stages/parse";
@@ -9,6 +9,7 @@ import { runExport } from "./stages/export";
 
 const connection: ConnectionOptions = { host: env.REDIS_HOST, port: env.REDIS_PORT };
 const PARSE_QUEUE = "parse";
+const DETECT_QUEUE = "detect";
 const EXPORT_QUEUE = "export";
 
 interface ParseJobData {
@@ -37,6 +38,22 @@ const worker = new Worker<ParseJobData>(
     await runDetect(jobId, fileId);
   },
   { connection, concurrency: 2 },
+);
+
+// Re-detect only (after the user answers a question or picks a fuzzy key) — no re-parse.
+const detectWorker = new Worker<{ fileId: string }>(
+  DETECT_QUEUE,
+  async (job) => {
+    const { fileId } = job.data;
+    const file = await db.query.files.findFirst({ where: eq(files.id, fileId) });
+    if (!file) throw new Error(`file ${fileId} not found`);
+    console.log(`[worker] redetect start file=${fileId}`);
+    await runDetect(file.jobId, fileId);
+  },
+  { connection, concurrency: 2 },
+);
+detectWorker.on("failed", (job, err) =>
+  console.error(`[worker] redetect job ${job?.id} failed: ${err.message}`),
 );
 
 const exportWorker = new Worker<{ fileId: string }>(
@@ -68,7 +85,7 @@ worker.on("failed", async (job, err) => {
 
 const shutdown = async (signal: string): Promise<void> => {
   console.log(`[worker] ${signal} received, closing`);
-  await Promise.all([worker.close(), exportWorker.close()]);
+  await Promise.all([worker.close(), detectWorker.close(), exportWorker.close()]);
   process.exit(0);
 };
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

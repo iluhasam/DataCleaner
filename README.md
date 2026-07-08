@@ -60,13 +60,28 @@ rows) recorded in Postgres. Row pages are served by a bounded range-GET over tha
 NDJSON — the frontend never loads the whole dataset. Column metadata, warnings and
 job progress live in Postgres.
 
-API: `POST /files` · `GET /jobs/:id` · `GET /files/:id/profile` · `GET /files/:id/rows?offset&limit`
+API (I1): `POST /files` · `GET /jobs/:id` · `GET /files/:id/profile` · `GET /files/:id/rows?offset&limit`
+
+**Detection & review (Iteration 2).** After profiling, the worker runs all detectors
+in one streaming pass (`detect → suggest`), persisting every finding as an `issue`
+(grouped summary) and every safe fix as a proposed `diff`. The user accepts/rejects
+per group; bulk "accept all" is gated to deterministic fixes at confidence ≥ 0.95.
+Export overlays **accepted** diffs onto the immutable source → clean `.csv` + an
+`.xlsx` change report. Detectors: empty rows/columns, exact duplicates, email
+(validate + safe trim/lowercase normalization + disposable-domain flag).
+
+API (I2): `GET /files/:id/issues` · `GET /files/:id/diffs` · `PATCH /files/:id/diffs`
+(accept/reject) · `POST /files/:id/export` · `GET /files/:id/download?which=clean|report`
 
 **Known limitations (Iteration 1).** XLSX is parsed via exceljs `load()` (whole
 workbook) rather than its streaming reader, which crashes on many files — bounded by
 the 20 MB upload cap; the row interface stays streaming so this is swappable later.
 Only the first worksheet is processed. Header detection uses a simple heuristic (first
 non-empty row with unique cells); a manual override is a later candidate.
+Iteration 2: clean export is CSV (report is XLSX); empty **columns** are flagged but
+not auto-removed (no column-delete diff kind yet); table highlighting fetches up to
+1000 diffs. Dev note: `tsx watch` doesn't reload on Windows bind mounts — `docker
+compose restart api worker` after backend edits.
 
 **Processing pipeline** (built incrementally):
 `upload → parse → profile → detect → suggest → review → apply → export`.
@@ -80,7 +95,7 @@ Each stage is its own queue step; failure of one stage doesn't kill the job (ret
 
 - [x] **Iteration 0** — repo, docker-compose, back+front skeleton, CI, health check
 - [x] **Iteration 1** — upload → parse in worker → file profile → virtualized table view
-- [ ] **Iteration 2** — 3 deterministic detectors (empty, exact dup, email) + diff model + accept/reject UI + export *(first demo)*
+- [x] **Iteration 2** — 3 deterministic detectors (empty, exact dup, email) + diff model + accept/reject UI + export *(first demo)*
 - [ ] **Iteration 3** — phones, dates, case/whitespace, numbers-as-text, fuzzy duplicates
 - [ ] **Iteration 4** — LLM layer (column classification, text normalisation) + cache + token budget
 - [ ] **Iteration 5** — auth (magic link), limits, file TTL cron, change report, UX polish

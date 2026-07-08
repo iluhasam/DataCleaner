@@ -5,6 +5,30 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 
 ## [Unreleased]
 
+## [0.2.0] — Iteration 2
+
+First user-facing demo: find problems → review → export a clean file.
+
+### Added
+
+- `packages/detectors`: single-pass streaming detector engine + 3 deterministic
+  detectors — empty (rows/columns), exact-duplicate (hashed), email (validate +
+  safe trim/lowercase normalization + bundled disposable-domain list). Golden tests.
+- Diff model: `issues` (grouped summary + flags) and `diffs` (proposed fixes) tables;
+  `Diff.kind` (`cell_update` | `row_delete`); export columns on `files`.
+- Worker `detect → suggest` stages (persist findings) and `apply → export` stage
+  (overlay accepted diffs onto immutable source → clean CSV + XLSX change report).
+  Retries are idempotent.
+- API: `GET /files/:id/issues` (grouped summary), `GET/PATCH /files/:id/diffs`
+  (accept/reject; bulk gated at confidence ≥ 0.95), `POST /files/:id/export`,
+  `GET /files/:id/download`.
+- Web: "problems summary" panel with per-group accept/reject, diff-highlighted table
+  (amber = proposed, green = accepted cell, greyed = deleted row), export + download.
+
+### Fixed
+
+- CI: pnpm version conflict between `packageManager` and `pnpm/action-setup` input.
+
 ## [0.1.0] — Iteration 1
 
 First end-to-end pass: upload → parse → profile → view.

@@ -39,7 +39,9 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
         code: diffs.code,
         fixable: sql<number>`count(*)::int`,
         minConf: sql<number>`min(${diffs.confidence})`,
-        examples: sql<(string | null)[]>`(array_agg(${diffs.oldValue}))[1:3]`,
+        examples: sql<
+          string[] | null
+        >`(array_agg(${diffs.oldValue}) filter (where ${diffs.oldValue} is not null))[1:3]`,
       })
       .from(diffs)
       .where(eq(diffs.fileId, id))

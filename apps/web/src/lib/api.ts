@@ -1,6 +1,11 @@
 import type {
+  Diff,
+  DiffReviewRequest,
+  DiffReviewResponse,
+  ExportInfo,
   FileProfile,
   HealthResponse,
+  IssueSummary,
   JobProgress,
   RowsPage,
   UploadResponse,
@@ -38,4 +43,38 @@ export async function getRows(fileId: string, offset: number, limit: number): Pr
   return json<RowsPage>(
     await fetch(`${API_URL}/files/${fileId}/rows?offset=${offset}&limit=${limit}`),
   );
+}
+
+export async function getIssues(fileId: string): Promise<IssueSummary> {
+  return json<IssueSummary>(await fetch(`${API_URL}/files/${fileId}/issues`));
+}
+
+export async function getDiffs(fileId: string, status?: string): Promise<Diff[]> {
+  const qs = status ? `?status=${status}&limit=1000` : "?limit=1000";
+  return json<Diff[]>(await fetch(`${API_URL}/files/${fileId}/diffs${qs}`));
+}
+
+export async function reviewDiffs(
+  fileId: string,
+  body: DiffReviewRequest,
+): Promise<DiffReviewResponse> {
+  return json<DiffReviewResponse>(
+    await fetch(`${API_URL}/files/${fileId}/diffs`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+export async function startExport(fileId: string): Promise<void> {
+  await json(await fetch(`${API_URL}/files/${fileId}/export`, { method: "POST" }));
+}
+
+export async function getExport(fileId: string): Promise<ExportInfo> {
+  return json<ExportInfo>(await fetch(`${API_URL}/files/${fileId}/export`));
+}
+
+export function downloadUrl(fileId: string, which: "clean" | "report"): string {
+  return `${API_URL}/files/${fileId}/download?which=${which}`;
 }

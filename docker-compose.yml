@@ -77,6 +77,7 @@ services:
       - ./packages/shared/src:/app/packages/shared/src
       - ./packages/parsing/src:/app/packages/parsing/src
       - ./packages/storage/src:/app/packages/storage/src
+      - ./packages/detectors/src:/app/packages/detectors/src
       - ./packages/db/src:/app/packages/db/src
       - ./packages/db/drizzle:/app/packages/db/drizzle
     depends_on:

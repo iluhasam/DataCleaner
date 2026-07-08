@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { getJob, getProfile } from "./lib/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getDiffs, getIssues, getJob, getProfile } from "./lib/api";
 import { Uploader } from "./components/Uploader";
 import { ProfilePanel } from "./components/ProfilePanel";
+import { ReviewPanel } from "./components/ReviewPanel";
+import { ExportBar } from "./components/ExportBar";
 import { DataTable } from "./components/DataTable";
 
 interface Ids {
@@ -12,6 +14,7 @@ interface Ids {
 
 export function App() {
   const [ids, setIds] = useState<Ids | null>(null);
+  const qc = useQueryClient();
 
   const job = useQuery({
     queryKey: ["job", ids?.jobId],
@@ -31,6 +34,23 @@ export function App() {
     queryFn: () => getProfile(ids!.fileId),
     enabled: !!ids && done,
   });
+  const issues = useQuery({
+    queryKey: ["issues", ids?.fileId],
+    queryFn: () => getIssues(ids!.fileId),
+    enabled: !!ids && done,
+  });
+  const diffs = useQuery({
+    queryKey: ["diffs", ids?.fileId],
+    queryFn: () => getDiffs(ids!.fileId),
+    enabled: !!ids && done,
+  });
+
+  const refreshReview = () => {
+    if (!ids) return;
+    void qc.invalidateQueries({ queryKey: ["issues", ids.fileId] });
+    void qc.invalidateQueries({ queryKey: ["diffs", ids.fileId] });
+    void qc.invalidateQueries({ queryKey: ["export", ids.fileId] });
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -38,7 +58,7 @@ export function App() {
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold">AI Data Cleaner</h1>
-            <p className="text-sm text-slate-500">Итерация 1 — загрузка, разбор, профиль</p>
+            <p className="text-sm text-slate-500">Итерация 2 — детекторы, правки, экспорт</p>
           </div>
           {ids && (
             <button
@@ -73,10 +93,15 @@ export function App() {
         {ids && done && profile.data && (
           <div className="space-y-6">
             <ProfilePanel profile={profile.data} />
+            {issues.data && (
+              <ReviewPanel fileId={ids.fileId} summary={issues.data} onChanged={refreshReview} />
+            )}
+            <ExportBar fileId={ids.fileId} acceptedDiffs={issues.data?.acceptedDiffs ?? 0} />
             <DataTable
               fileId={ids.fileId}
               columns={profile.data.columns}
               total={profile.data.file.rowCount ?? 0}
+              diffs={diffs.data ?? []}
             />
           </div>
         )}

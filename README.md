@@ -83,6 +83,21 @@ confidence-capped below the auto-accept threshold — always reviewed manually.
 
 API (I3): `GET /files/:id/questions` · `POST /files/:id/answers` · `POST /files/:id/redetect`
 
+**LLM layer (Iteration 4).** Optional and off by default. With user consent, an LLM
+classifies columns (ФИО/город/должность/…) and normalizes free-text non-PII columns
+(cities, positions: «мск»→«Москва»). Runs after the deterministic pass so results
+show first. Safeguards: PII columns are never sent for value normalization; only
+capped unique samples leave the app (never the full file); values are wrapped as data
+with an injection guard; output is JSON validated by zod with retry→fallback;
+`temperature=0` + a Postgres response cache (same value never re-sent) + a per-job
+token budget. LLM suggestions are capped below 0.95 confidence — never auto-accepted.
+Provider is any OpenAI-compatible endpoint (OpenRouter/Gemini/OpenAI) via env; the
+provider retries transient 429s.
+
+API (I4): `POST /files/:id/consent`. To enable, set `LLM_*` in `.env`
+(e.g. OpenRouter: `LLM_PROVIDER=openai-compatible`, `LLM_BASE_URL=https://openrouter.ai/api/v1`,
+`LLM_API_KEY=...`, `LLM_MODEL=<a free-tier model id>`).
+
 **Known limitations (Iteration 1).** XLSX is parsed via exceljs `load()` (whole
 workbook) rather than its streaming reader, which crashes on many files — bounded by
 the 20 MB upload cap; the row interface stays streaming so this is swappable later.
@@ -107,7 +122,7 @@ Each stage is its own queue step; failure of one stage doesn't kill the job (ret
 - [x] **Iteration 1** — upload → parse in worker → file profile → virtualized table view
 - [x] **Iteration 2** — 3 deterministic detectors (empty, exact dup, email) + diff model + accept/reject UI + export *(first demo)*
 - [x] **Iteration 3** — phones, dates, case/whitespace, numbers-as-text, fuzzy duplicates
-- [ ] **Iteration 4** — LLM layer (column classification, text normalisation) + cache + token budget
+- [x] **Iteration 4** — LLM layer (column classification, text normalisation) + cache + token budget
 - [ ] **Iteration 5** — auth (magic link), limits, file TTL cron, change report, UX polish
 
 ---

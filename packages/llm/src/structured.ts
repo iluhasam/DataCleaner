@@ -50,7 +50,8 @@ export async function completeStructured<T>(opts: StructuredOptions<T>): Promise
       const res = await provider.complete({ messages, maxTokens: opts.maxTokens });
       content = res.content;
       tokensUsed = res.tokensUsed;
-    } catch {
+    } catch (err) {
+      console.error(`[llm] call failed: ${err instanceof Error ? err.message : String(err)}`);
       return null; // network / provider error → graceful fallback
     }
     budget.add(tokensUsed);

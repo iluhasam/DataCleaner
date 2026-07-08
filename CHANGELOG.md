@@ -5,6 +5,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 
 ## [Unreleased]
 
+## [0.4.0] — Iteration 4
+
+### Added
+
+- `packages/llm`: `LLMProvider` abstraction + OpenAI-compatible implementation
+  (OpenRouter/Gemini/OpenAI), structured JSON calls (temperature 0, zod validation,
+  retry→fallback), injection-guarded versioned prompts, token budget, cache interface,
+  tasks (classify columns, normalize values with per-value caching + batching).
+- Worker LLM stage (runs after detect, only with consent): column classification
+  (semantic types) and free-text normalization of non-PII columns; Postgres-backed
+  response cache; PII columns never sent for value normalization; LLM owns its columns
+  (deterministic whitespace/case suggestions on them are dropped to avoid double fixes).
+- DB: `llm_cache` table; `files.llm_consent/llm_status/llm_tokens_used`;
+  `file_columns.semantic_type`; `diffs.prompt_version`. Migration 0003.
+- API: `POST /files/:id/consent` (flag + re-detect). Profile exposes LLM fields.
+- Web: consent checkbox with privacy note, semantic-type chips, LLM status/token usage.
+
+### Notes
+
+- LLM is disabled by default and degrades to `skipped` without a configured provider.
+- LLM suggestions are confidence-capped below the auto-accept threshold (never bulk-accepted).
+- Free-tier models rate-limit (429); the provider retries with backoff.
+
 ## [0.3.0] — Iteration 3
 
 ### Added

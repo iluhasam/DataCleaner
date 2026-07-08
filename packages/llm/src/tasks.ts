@@ -35,7 +35,7 @@ export async function classifyColumns(
     messages: buildClassifyMessages(columns),
     cache: ctx.cache,
     cacheKey: key,
-    maxTokens: 800,
+    maxTokens: 2000,
   });
   if (res) for (const r of res.results) out.set(r.column, r.type);
   return out;
@@ -72,11 +72,16 @@ export async function normalizeColumn(
       budget: ctx.budget,
       schema: NormalizeResponse,
       messages: buildNormalizeMessages(columnName, batch),
-      maxTokens: 40 * batch.length,
+      maxTokens: Math.max(1500, 80 * batch.length),
     });
-    const got = new Map(res?.results.map((r) => [r.input, r.canonical]) ?? []);
-    for (const v of batch) {
-      const canon = got.get(v) ?? v; // default to unchanged if the model omitted it
+    // On failure, do NOT cache (would poison future runs with unchanged values).
+    if (res === null) continue;
+
+    const byInput = new Map(res.results.map((r) => [r.input, r.canonical]));
+    for (let j = 0; j < batch.length; j++) {
+      const v = batch[j]!;
+      // Prefer exact input match; fall back to positional (models echo input inconsistently).
+      const canon = byInput.get(v) ?? res.results[j]?.canonical ?? v;
       if (ctx.cache) await ctx.cache.set(keyFor(v), canon);
       if (canon !== v && canon !== "") result.set(v, canon);
     }

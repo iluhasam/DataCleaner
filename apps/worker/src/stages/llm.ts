@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { diffs, fileColumns, files, issues } from "@adc/db";
 import { readAllRows } from "@adc/storage";
 import {
@@ -65,6 +65,16 @@ export async function runLlm(fileId: string): Promise<void> {
     });
 
     if (targets.length > 0) {
+      // LLM owns these columns: drop the deterministic whitespace/case suggestions
+      // so a cell never carries two competing fixes.
+      const targetNames = targets.map((c) => c.name);
+      await db
+        .delete(diffs)
+        .where(and(eq(diffs.fileId, fileId), eq(diffs.detector, "whitespace"), inArray(diffs.column, targetNames)));
+      await db
+        .delete(issues)
+        .where(and(eq(issues.fileId, fileId), eq(issues.detector, "whitespace"), inArray(issues.column, targetNames)));
+
       // One NDJSON pass: value -> rowIds per target column.
       const perCol = new Map<string, Map<string, string[]>>(targets.map((c) => [c.name, new Map()]));
       for await (const row of readAllRows(storage, file.parsedKey)) {

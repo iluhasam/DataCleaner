@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 
 ## [Unreleased]
 
+### Changed
+
+- Free-plan row limit raised from 1 000 to 30 000 rows per file.
+
 ## [0.5.0] — Iteration 5 (MVP complete)
 
 ### Added

@@ -6,7 +6,7 @@ import { db, storage } from "../clients";
 import { ColumnSampler } from "../profile";
 import { NonRetryableError } from "../errors";
 
-const FREE_MAX_ROWS = 1000;
+const FREE_MAX_ROWS = 30_000;
 
 /**
  * parse + profile stages: download the immutable source, parse it into canonical
